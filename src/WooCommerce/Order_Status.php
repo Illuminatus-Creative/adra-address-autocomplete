@@ -104,7 +104,7 @@ final class Order_Status {
 			return;
 		}
 
-		$unknown   = array_intersect( self::TYPES, (array) ( $data['unknown'] ?? array() ) );
+		$unknown   = self::unknown_types( $data );
 		$addresses = array( 'billing' => $order->get_address( 'billing' ) );
 
 		if ( $order->has_shipping_address() ) {
@@ -164,6 +164,22 @@ final class Order_Status {
 		}
 
 		return $results;
+	}
+
+	/**
+	 * The address types the payload says another provider handled.
+	 *
+	 * The payload comes from the browser, so anything but a known type name is dropped. That
+	 * includes nested arrays, which array_intersect() would otherwise compare as strings, logging
+	 * a warning per item.
+	 *
+	 * @param array<string, mixed> $data Decoded payload.
+	 * @return list<string>
+	 */
+	public static function unknown_types( array $data ): array {
+		$listed = is_array( $data['unknown'] ?? null ) ? $data['unknown'] : array();
+
+		return array_values( array_intersect( self::TYPES, array_filter( $listed, 'is_string' ) ) );
 	}
 
 	/**
