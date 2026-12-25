@@ -129,6 +129,16 @@ final class OrderStatusTest extends TestCase {
 	}
 
 	/**
+	 * Reads the types another provider handled, dropping anything that isn't a known type name.
+	 */
+	public function test_reads_unknown_types_from_the_payload(): void {
+		$this->assertSame( array( 'billing', 'shipping' ), Order_Status::unknown_types( array( 'unknown' => array( 'shipping', 'billing' ) ) ) );
+		$this->assertSame( array( 'billing' ), Order_Status::unknown_types( array( 'unknown' => array( array( 'shipping' ), 'billing', 7, 'payment' ) ) ) );
+		$this->assertSame( array(), Order_Status::unknown_types( array( 'unknown' => 'billing' ) ) );
+		$this->assertSame( array(), Order_Status::unknown_types( array() ) );
+	}
+
+	/**
 	 * Only the types the order has are recorded.
 	 */
 	public function test_skips_types_the_order_does_not_have(): void {

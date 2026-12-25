@@ -15,16 +15,20 @@ jobs:
     uses: ./.github/workflows/ci.yml
     secrets: inherit
 
-  release:
-    name: Publish release
+  # Builds the zip. This job runs every build dependency (npm and Composer packages, webpack), so
+  # it gets no write access: none of that code can reach a token that changes the repository or
+  # its releases.
+  build:
+    name: Build release zip
     needs: checks
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       # Every client site installs what's released, so only release code that's on main.
       - name: Check the tag is on main
         run: |
@@ -32,21 +36,42 @@ jobs:
             echo "::error::$GITHUB_REF_NAME isn't on main. Merge first, then tag a commit on main."
             exit 1
           fi
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.1'
           coverage: none
           tools: composer:v2
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       # Fails unless the tag matches the plugin's version.
       - run: bin/build-zip.sh "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-zip
+          path: dist/adra-address-autocomplete.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  # Publishes the zip built above. The only job with write access, and it runs no code from the
+  # repository or its dependencies: just GitHub's own artifact download and the gh CLI.
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-zip
+          path: dist
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           # A release made on GitHub's website creates the tag, which starts this workflow; the
